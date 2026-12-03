@@ -1,113 +1,113 @@
-import { useState } from 'react';
-import { Button, Table, Space, Popconfirm, Checkbox, Radio, DatePicker, Form, Input, InputNumber, type TableColumnsType } from 'antd'
-import { CheckCircleTwoTone, EditTwoTone, DeleteTwoTone, CloseCircleTwoTone } from '@ant-design/icons'
-import type { NotificationInstance } from 'antd/es/notification/interface';
+import { useMemo, useState } from 'react'
+import { Button, Table, Space, Popconfirm, Input, type TableColumnsType } from 'antd'
+import { EditTwoTone, DeleteTwoTone } from '@ant-design/icons'
+import type { NotificationInstance } from 'antd/es/notification/interface'
+import dayjs from 'dayjs'
 
-// import classes from '../styles/mantine.module.css'
+import type { BookingRecord } from '#/schema'
+import { useBookingStore } from '#/store'
 
-type Row = {
-    phone: string;
-    birthDate: string;
-    bookingDate: string;
-    bookingTime: string;
-    paymentType: string;
-    key: string;
+type Props = {
+  notificationApi: NotificationInstance
+  onEdit: (record: BookingRecord) => void
 }
 
-const data: Row[] = [
-    { phone: '+79990001111', birthDate: '2022-12-05', bookingDate: '2026-11-13', bookingTime: '2025-11-13T10:15:00.0000Z', paymentType: 'cash' },
-    { phone: '+79990001112', birthDate: '2024-02-05', bookingDate: '2026-11-14', bookingTime: '2026-05-05T06:20:13.0000Z', paymentType: 'cash' },
-    { phone: '+79990001113', birthDate: '2000-07-08', bookingDate: '2026-11-14', bookingTime: '2026-08-10T14:00:28.0000Z', paymentType: 'card' }
-].map((item, ix) => ({ ...item, key: String(ix) }))
+export default function AntdTable({ notificationApi, onEdit }: Props) {
+  const bookings = useBookingStore((s) => s.bookings)
+  const deleteBooking = useBookingStore((s) => s.deleteBooking)
+  const [search, setSearch] = useState('')
 
-type ActionBarProps = {
-    notificationApi: NotificationInstance;
-    onEditClick: () => void;
-    isEditing: boolean;
-}
+  const data = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    if (!q) return bookings
+    return bookings.filter(
+      (b) => b.fullName.toLowerCase().includes(q) || b.phone.includes(q),
+    )
+  }, [bookings, search])
 
-function ActionBar({ isEditing, onEditClick, notificationApi }: ActionBarProps) {
-    return (
+  const columns: TableColumnsType<BookingRecord> = [
+    {
+      title: 'Имя',
+      dataIndex: 'fullName',
+      key: 'fullName',
+      sorter: (a, b) => a.fullName.localeCompare(b.fullName, 'ru'),
+    },
+    {
+      title: 'Телефон',
+      dataIndex: 'phone',
+      key: 'phone',
+    },
+    {
+      title: 'Дата рождения',
+      dataIndex: 'birthDate',
+      key: 'birthDate',
+      sorter: (a, b) => dayjs(a.birthDate).unix() - dayjs(b.birthDate).unix(),
+      render: (v: string) => dayjs(v).format('DD.MM.YYYY'),
+    },
+    {
+      title: 'Терапевт',
+      dataIndex: 'therapist',
+      key: 'therapist',
+    },
+    {
+      title: 'Дата записи',
+      dataIndex: 'bookingDate',
+      key: 'bookingDate',
+      sorter: (a, b) => dayjs(a.bookingDate).unix() - dayjs(b.bookingDate).unix(),
+      render: (v: string) => dayjs(v).format('DD.MM.YYYY'),
+    },
+    {
+      title: 'Время',
+      dataIndex: 'bookingTime',
+      key: 'bookingTime',
+    },
+    {
+      title: 'Оплата',
+      dataIndex: 'paymentType',
+      key: 'paymentType',
+      filters: [
+        { text: 'Карта', value: 'card' },
+        { text: 'Наличные', value: 'cash' },
+      ],
+      onFilter: (value, record) => value === record.paymentType,
+      render: (v: string) => (v === 'card' ? 'Карта' : 'Наличные'),
+    },
+    {
+      title: '',
+      key: 'actions',
+      render: (_, row) => (
         <Space size="small">
-            {isEditing ? (
-                <Space size="small">
-                    <Button icon={<CheckCircleTwoTone />} onClick={onEditClick} shape='circle' />
-                    <Button icon={<CloseCircleTwoTone />} onClick={onEditClick} shape='circle' />
-                </Space>
-            ) : <Button icon={<EditTwoTone />} onClick={onEditClick} shape='circle' />}
-
-            <Popconfirm
-                title="Удаление клиента"
-                description="Подтвердите операцию"
-                onConfirm={() => {
-                    notificationApi.warning({
-                        title: "Успешно",
-                        description: "Запись удалена",
-                    })
-                }}>
-                <Button icon={<DeleteTwoTone />} shape='circle' />
-            </Popconfirm>
-        </Space>
-    )
-}
-
-export default function AntdTable({ notificationApi }: { notificationApi: NotificationInstance }) {
-    const [editRowId, setEditRowId] = useState<null | string>(null)
-
-    const columns: TableColumnsType<Row> = [
-        {
-            title: "Phone",
-            dataIndex: 'phone',
-            key: 'phone',
-            sorter: (a, b) => a.phone > b.phone ? 1 : -1,
-            defaultSortOrder: 'ascend'
-        },
-        {
-            title: "Birth Date",
-            dataIndex: 'birthDate',
-            key: 'birthDate',
-            sorter: (a, b) => new Date(a.birthDate) > new Date(b.birthDate) ? 1 : -1,
-            render: (value: string) => new Date(value).toLocaleDateString('ru')
-        },
-        { title: "Booking Date", dataIndex: 'bookingDate', key: 'bookingDate' },
-        {
-            title: "Booking Time",
-            dataIndex: 'bookingTime',
-            key: 'bookingTime',
-            render: (value: string) => new Date(value).toLocaleTimeString('ru')
-        },
-        {
-            title: "Payment Type",
-            dataIndex: 'paymentType',
-            key: 'paymentType',
-            filters: [
-                {
-                    text: 'Card',
-                    value: 'card'
-                },
-                {
-                    text: 'Cash',
-                    value: 'cash'
-                }
-            ],
-            onFilter: (value, record) => value === record.paymentType,
-            defaultFilteredValue: ['card', 'cash']
-        },
-        {
-            title: "",
-            dataIndex: '',
-            key: 'actions',
-            render: (_, row) => <ActionBar notificationApi={notificationApi} isEditing={editRowId === row.key} onEditClick={() => setEditRowId(row.key)} />
-        },
-    ]
-
-    return (
-        <Table<Row>
-            dataSource={data}
-            columns={columns}
-            pagination={{
-                hideOnSinglePage: true
+          <Button icon={<EditTwoTone />} shape="circle" onClick={() => onEdit(row)} />
+          <Popconfirm
+            title="Удаление клиента"
+            description="Подтвердите операцию"
+            onConfirm={() => {
+              deleteBooking(row.id)
+              notificationApi.warning({ title: 'Успешно', description: 'Запись удалена' })
             }}
-        />
-    )
+          >
+            <Button icon={<DeleteTwoTone />} shape="circle" />
+          </Popconfirm>
+        </Space>
+      ),
+    },
+  ]
+
+  return (
+    <Space direction="vertical" style={{ width: '100%' }}>
+      <Input.Search
+        placeholder="Поиск по имени или телефону..."
+        allowClear
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+        style={{ maxWidth: 320 }}
+      />
+      <Table<BookingRecord>
+        rowKey="id"
+        dataSource={data}
+        columns={columns}
+        pagination={{ pageSize: 5 }}
+      />
+    </Space>
+  )
 }

@@ -1,51 +1,59 @@
-import { createContext, useState } from 'react'
+import { useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
-import { ConfigProvider, App, Button, Layout, Drawer, Typography, Flex, notification } from 'antd'
-import { PlusCircleTwoTone } from '@ant-design/icons'
+import { ConfigProvider, App, Button, Drawer, notification } from 'antd'
 import ruLocale from 'antd/locale/ru_RU'
-import 'antd/dist/antd.css'
 
 import AntdTable from '#/tables/antd-table'
 import AntdForm from '#/forms/antd-form'
+import type { BookingRecord } from '#/schema'
 
 export const Route = createFileRoute('/ant-design')({
   component: RouteComponent,
 })
 
-const Context = createContext(undefined)
-
 function RouteComponent() {
   const [notificationApi, context] = notification.useNotification()
-  const [isDrawerOpened, setDrawer] = useState<boolean>(true)
+  const [isDrawerOpened, setDrawer] = useState(false)
+  const [editing, setEditing] = useState<BookingRecord | null>(null)
 
   return (
-    <ConfigProvider locale={ruLocale} theme={{ zeroRuntime: true }}>
+    <ConfigProvider locale={ruLocale}>
       <App>
-        <Layout>
-          <Layout.Header style={{ background: 'white' }}>
-            <Flex justify='space-between' align='center'>
-              <Typography.Title level={1}>AntD</Typography.Title>
-              <Button
-                icon={<PlusCircleTwoTone />}
-                onClick={() => setDrawer(true)}
-              >Добавить</Button>
-            </Flex>
-          </Layout.Header>
-          <Layout.Content>
-            <Context.Provider value={undefined}>
-              {context}
-              <AntdTable notificationApi={notificationApi} />
-              <Drawer
-                open={isDrawerOpened}
-                size="600"
-                onClose={() => setDrawer(false)}
-                title="Новый клиент"
-              >
-                <AntdForm />
-              </Drawer>
-            </Context.Provider>
-          </Layout.Content>
-        </Layout>
+        {context}
+        <div style={{ padding: 12 }}>
+          <h2 style={{ marginBottom: 8 }}>AntD</h2>
+          <Button
+            type="primary"
+            style={{ marginBottom: 12 }}
+            onClick={() => {
+              setEditing(null)
+              setDrawer(true)
+            }}
+          >
+            Добавить
+          </Button>
+
+          <AntdTable
+            notificationApi={notificationApi}
+            onEdit={(row) => {
+              setEditing(row)
+              setDrawer(true)
+            }}
+          />
+
+          <Drawer
+            open={isDrawerOpened}
+            width={420}
+            onClose={() => setDrawer(false)}
+            title={editing ? 'Редактирование' : 'Новый клиент'}
+          >
+            <AntdForm
+              editingBooking={editing}
+              notificationApi={notificationApi}
+              onSuccess={() => setDrawer(false)}
+            />
+          </Drawer>
+        </div>
       </App>
     </ConfigProvider>
   )

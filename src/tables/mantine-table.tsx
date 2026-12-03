@@ -1,82 +1,90 @@
-import { useState } from 'react';
-import { useForm, Controller } from 'react-hook-form'
-import { zodResolver } from '@hookform/resolvers/zod'
-import { DevTool } from '@hookform/devtools'
-
-import { Popover, Alert, Stack, MaskInput, TextInput, NumberInput, Checkbox, Button, Group, Radio, Table, ActionIcon } from '@mantine/core';
-import { DateInput } from '@mantine/dates'
+import { useState } from 'react'
+import { Popover, Stack, Button, Group, Table, ActionIcon, Text } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
+import dayjs from 'dayjs'
 
-import classes from '../styles/mantine.module.css'
+import type { BookingRecord } from '#/schema'
+import { useBookingStore } from '#/store'
 
-import '@mantine/core/styles.css';
-import '@mantine/dates/styles.css';
+function DeletePopover({ record }: { record: BookingRecord }) {
+  const [opened, setOpened] = useState(false)
+  const deleteBooking = useBookingStore((s) => s.deleteBooking)
 
-const data = [
-    ['+79990001111', '2022-12-05', '2026-11-14', '12:15'],
-    ['+79990001112', '2022-12-05', '2026-11-14', '12:15'],
-    ['+79990001113', '2022-12-05', '2026-11-14', '12:15']
-]
-
-type ActionBarProps = {
-    onEditClick: () => void;
-    isEditing: boolean;
+  return (
+    <Popover opened={opened} onChange={setOpened} width={220}>
+      <Popover.Target>
+        <ActionIcon onClick={() => setOpened((o) => !o)}>X</ActionIcon>
+      </Popover.Target>
+      <Popover.Dropdown>
+        <Stack gap="xs">
+          <Text size="sm">Удалить {record.fullName}?</Text>
+          <Group gap="xs">
+            <Button size="xs" variant="default" onClick={() => setOpened(false)}>
+              Отмена
+            </Button>
+            <Button
+              size="xs"
+              color="red"
+              onClick={() => {
+                deleteBooking(record.id)
+                setOpened(false)
+                notifications.show({
+                  title: 'Удалено',
+                  message: `Запись ${record.fullName} удалена`,
+                })
+              }}
+            >
+              Да
+            </Button>
+          </Group>
+        </Stack>
+      </Popover.Dropdown>
+    </Popover>
+  )
 }
 
-function ActionBar({ isEditing, onEditClick }: ActionBarProps) {
-    return (
-        <Group gap="sm">
+export default function MantineTable({ onEdit }: { onEdit: (r: BookingRecord) => void }) {
+  const bookings = useBookingStore((s) => s.bookings)
 
-            {isEditing ? (
-                <Group>
-                    <ActionIcon onClick={onEditClick}>✔️</ActionIcon>
-                    <ActionIcon onClick={onEditClick}>🚫</ActionIcon>
+  return (
+    <Table withTableBorder>
+      <Table.Thead>
+        <Table.Tr>
+          <Table.Th>Имя</Table.Th>
+          <Table.Th>Телефон</Table.Th>
+          <Table.Th>Дата рождения</Table.Th>
+          <Table.Th>Терапевт</Table.Th>
+          <Table.Th>Дата записи</Table.Th>
+          <Table.Th>Время</Table.Th>
+          <Table.Th>Оплата</Table.Th>
+          <Table.Th />
+        </Table.Tr>
+      </Table.Thead>
+      <Table.Tbody>
+        {bookings.length === 0 ? (
+          <Table.Tr>
+            <Table.Td colSpan={8}>Нет записей</Table.Td>
+          </Table.Tr>
+        ) : (
+          bookings.map((row) => (
+            <Table.Tr key={row.id}>
+              <Table.Td>{row.fullName}</Table.Td>
+              <Table.Td>{row.phone}</Table.Td>
+              <Table.Td>{dayjs(row.birthDate).format('DD.MM.YYYY')}</Table.Td>
+              <Table.Td>{row.therapist}</Table.Td>
+              <Table.Td>{dayjs(row.bookingDate).format('DD.MM.YYYY')}</Table.Td>
+              <Table.Td>{row.bookingTime}</Table.Td>
+              <Table.Td>{row.paymentType === 'card' ? 'Карта' : 'Наличные'}</Table.Td>
+              <Table.Td>
+                <Group gap="xs">
+                  <ActionIcon onClick={() => onEdit(row)}>🖊</ActionIcon>
+                  <DeletePopover record={row} />
                 </Group>
-            ) : <ActionIcon onClick={onEditClick}>🖊</ActionIcon>}
-
-            <Popover width={320}>
-                <Popover.Target>
-                    <ActionIcon>X</ActionIcon>
-                </Popover.Target>
-                <Popover.Dropdown>
-                    <Alert color="pink" title="Удаление клиента">
-                        <Stack>
-                            Подтвердите операцию
-                            <Button
-                                variant='outline'
-                                onClick={() => notifications.show({
-                                    title: "Удалено",
-                                    message: "Успешно",
-                                    autoClose: 2000
-                                })}
-                            >Да, удалить</Button>
-                        </Stack>
-                    </Alert>
-                </Popover.Dropdown>
-            </Popover>
-
-        </Group>
-    )
-}
-
-export default function MantineTable() {
-    const [tableData, setTableData] = useState(data)
-    const [editRowId, setEditRowId] = useState<null | number>(null)
-
-    return (
-        <Table striped highlightOnHover withTableBorder data={{
-            head: ['Phone', 'Birth Date', 'Booking Date', 'Booking Time', ''],
-            body: tableData.map((item, ix) => [
-                <MaskInput
-                    classNames={{ input: classes.cell }}
-                    mask="\+7 (999) 999-99-99"
-                    value={item[0]}
-                    readOnly={editRowId !== ix}
-                />,
-                <DateInput value={item[1]} classNames={{ input: classes.cell }} readOnly={editRowId !== ix} />,
-
-                <ActionBar isEditing={editRowId === ix} onEditClick={() => setEditRowId(ix)} />
-            ])
-        }} />
-    )
+              </Table.Td>
+            </Table.Tr>
+          ))
+        )}
+      </Table.Tbody>
+    </Table>
+  )
 }

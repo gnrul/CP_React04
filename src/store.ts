@@ -1,30 +1,21 @@
 import { create } from 'zustand'
-import { persist } from 'zustand/middleware'
+import type { BookingFormValues, BookingRecord } from '#/schema'
 
-type FormStore = {
-    currentStep: number;
-    agreement: boolean;
-    bookingDate: string;
-    phone?: string;
-    monthOfBirth?: number;
-    yearOfBirth?: number;
-    bookingTime?: string;
-    setBookingDate: (value: string) => void;
-    setBookingTime: (value: string) => void;
-    setCurrentStep: (value: number) => void;
+type BookingStore = {
+  bookings: BookingRecord[]
+  addBooking: (data: BookingFormValues) => void
+  updateBooking: (id: string, data: BookingFormValues) => void
+  deleteBooking: (id: string) => void
 }
 
-export const useFormStore = create<FormStore>()(
-    persist(
-        (set, get) => ({
-            agreement: true,
-            bookingDate: new Date().toISOString().split('T')[0],
-            currentStep: 0,
-
-            setBookingDate: (newDate: string) => set({ bookingDate: newDate }),
-            setBookingTime: (newTime: string) => set({ bookingTime: newTime }),
-            setCurrentStep: (newStep: number) => set({ currentStep: newStep })
-        }),
-        { name: 'booking_form' }
-    )
-)
+export const useBookingStore = create<BookingStore>()((set) => ({
+  bookings: [],
+  addBooking: (data) =>
+    set((s) => ({ bookings: [{ ...data, id: String(Date.now()) }, ...s.bookings] })),
+  updateBooking: (id, data) =>
+    set((s) => ({
+      bookings: s.bookings.map((b) => (b.id === id ? { ...data, id } : b)),
+    })),
+  deleteBooking: (id) =>
+    set((s) => ({ bookings: s.bookings.filter((b) => b.id !== id) })),
+}))
